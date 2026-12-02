@@ -7,8 +7,12 @@
   <meta name="description" content="Zoek gegevens van een Nederlands kenteken op via de open data van de RDW.">
   <style>
     :root {
-      --bg-links: #3f5f7f;   /* mat blauw */
-      --bg-rechts: #a85d2e;  /* mat oranje */
+      /* Snelweg-achtergrond */
+      --asfalt: #46484b;
+      --wegstreep: #e8e8e2;
+      --berm: #5d7a3e;
+      --vangrail: #b9bec4;
+      --streepbreedte: clamp(6px, 1.3vw, 14px);
       --card: #ffffff;
       --text: #1a1d23;
       --muted: #6b7280;
@@ -25,8 +29,6 @@
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg-links: #263a4f;
-        --bg-rechts: #6e3d1f;
         --card: #1b1e25;
         --text: #eceef2;
         --muted: #9aa1ad;
@@ -46,9 +48,32 @@
     body {
       margin: 0;
       min-height: 100vh;
-      /* Twee vlakken: links blauw, rechts oranje, met een harde scheiding in het midden */
-      background: linear-gradient(90deg, var(--bg-links) 50%, var(--bg-rechts) 50%);
-      background-color: var(--bg-links);
+      /*
+        Een Nederlandse snelweg met twee rijstroken, recht van bovenaf gezien.
+        Van links naar rechts: berm, vangrail, asfalt, doorgetrokken streep,
+        twee rijstroken met in het midden de onderbroken streep,
+        doorgetrokken streep, vluchtstrook en weer berm.
+        Elke laag hieronder is één "schilderij"; de bovenste laag staat vooraan.
+      */
+      background:
+        /* 1. Onderbroken middenstreep: kort wit stuk, lang stuk niets (verhouding 1 : 3) */
+        repeating-linear-gradient(180deg,
+          var(--wegstreep) 0 160px, transparent 160px 640px)
+          42% 0 / var(--streepbreedte) 100% no-repeat,
+        /* 2. Berm, vangrail en de twee doorgetrokken kantstrepen */
+        linear-gradient(90deg,
+          var(--berm) 0 2.5%,
+          #8a9096 2.5% 2.8%, var(--vangrail) 2.8% 3.4%, #8a9096 3.4% 3.7%,
+          transparent 3.7% 6%,
+          var(--wegstreep) 6% calc(6% + var(--streepbreedte)),
+          transparent calc(6% + var(--streepbreedte)) 78%,
+          var(--wegstreep) 78% calc(78% + var(--streepbreedte)),
+          transparent calc(78% + var(--streepbreedte)) 96.5%,
+          var(--berm) 96.5%),
+        /* 3. Korrel van het asfalt (een klein ruisplaatje dat zich herhaalt) */
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.55'/%3E%3C/filter%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='1' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -0.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23l)'/%3E%3C/svg%3E"),
+        /* 4. De kleur van het asfalt */
+        var(--asfalt);
       color: var(--text);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       line-height: 1.5;
@@ -59,7 +84,7 @@
 
     main { width: 100%; max-width: 600px; }
 
-    header { color: #fff; margin-bottom: 28px; }
+    header { color: #fff; margin-bottom: 28px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
     .titel {
       display: flex;
       flex-wrap: wrap;
@@ -134,8 +159,8 @@
     button:hover { background: var(--accent-hover); }
     button:disabled { opacity: 0.6; cursor: wait; }
 
-    .scan-knop { background: rgba(255, 255, 255, 0.16); }
-    .scan-knop:hover { background: rgba(255, 255, 255, 0.28); }
+    .scan-knop { background: #5a5f67; }
+    .scan-knop:hover { background: #6b717a; }
 
     /* Tabbladen: één auto opzoeken of twee vergelijken */
     .tabs {
@@ -163,7 +188,7 @@
     .veld-groep .plate-input { flex: 1; }
     .veld-groep .scan-knop { padding: 0 12px; font-size: 1.2rem; }
     .vergelijk-knop { grid-column: 1 / -1; padding: 12px; }
-    .label-auto { color: #fff; font-size: 0.85rem; font-weight: 600; margin: 0 0 4px; }
+    .label-auto { color: #fff; font-size: 0.85rem; font-weight: 600; margin: 0 0 4px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 
     /* Meldingen */
     .message {
@@ -172,7 +197,7 @@
       background: var(--error-bg);
       color: var(--error-text);
     }
-    .loading { color: #fff; }
+    .loading { color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 
     /* Wat de scan heeft herkend */
     .scan-info {
@@ -269,7 +294,7 @@
       vertical-align: 2px;
     }
 
-    footer { margin-top: 28px; font-size: 0.85rem; color: #fff; opacity: 0.85; text-align: center; }
+    footer { margin-top: 28px; font-size: 0.85rem; color: #fff; opacity: 0.9; text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
     footer a { color: inherit; }
 
     @media (max-width: 560px) {
