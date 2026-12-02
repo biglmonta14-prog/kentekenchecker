@@ -57,7 +57,7 @@
       padding: 48px 16px;
     }
 
-    main { width: 100%; max-width: 560px; }
+    main { width: 100%; max-width: 600px; }
 
     header { color: #fff; margin-bottom: 28px; }
     .titel {
@@ -77,13 +77,18 @@
     }
     .intro { margin: 8px 0 0; opacity: 0.9; }
 
-    /* Zoekformulier */
-    form { display: flex; gap: 10px; margin-bottom: 24px; }
+    /* Zoekformulier: kentekenveld, scanknop en zoekknop naast elkaar */
+    form {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
 
     .plate-input {
-      flex: 1;
       display: flex;
       align-items: stretch;
+      min-width: 0;
       border-radius: 8px;
       overflow: hidden;
       border: 2px solid #111;
@@ -121,12 +126,16 @@
       color: #fff;
       font-size: 1rem;
       font-weight: 600;
-      padding: 0 22px;
+      padding: 0 20px;
       cursor: pointer;
       transition: background 0.15s;
+      white-space: nowrap;
     }
     button:hover { background: var(--accent-hover); }
     button:disabled { opacity: 0.6; cursor: wait; }
+
+    .scan-knop { background: rgba(255, 255, 255, 0.16); }
+    .scan-knop:hover { background: rgba(255, 255, 255, 0.28); }
 
     /* Meldingen */
     .message {
@@ -136,6 +145,39 @@
       color: var(--error-text);
     }
     .loading { color: #fff; }
+
+    /* Wat de scan heeft herkend */
+    .scan-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .scan-info:empty { display: none; }
+    .scan-info img {
+      width: 120px;
+      max-height: 70px;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #000;
+      flex-shrink: 0;
+    }
+    .scan-info p { margin: 0; }
+    .scan-info .klein { margin-top: 2px; }
+    .mini-plaat {
+      display: inline-block;
+      background: var(--plate);
+      color: #111;
+      border: 2px solid #111;
+      border-radius: 5px;
+      padding: 0 8px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
 
     /* Resultaatkaart */
     .card {
@@ -168,10 +210,10 @@
     footer { margin-top: 28px; font-size: 0.85rem; color: #fff; opacity: 0.85; text-align: center; }
     footer a { color: inherit; }
 
-    @media (max-width: 480px) {
+    @media (max-width: 560px) {
       body { padding-top: 28px; }
       h1 { font-size: 1.7rem; }
-      form { flex-direction: column; }
+      form { grid-template-columns: 1fr; }
       button { padding: 14px; }
       dl { grid-template-columns: 1fr; }
     }
@@ -184,7 +226,7 @@
         <h1>Kentekenchecker</h1>
         <span class="badge">de beste van Nederland</span>
       </div>
-      <p class="intro">Typ een Nederlands kenteken en bekijk de voertuiggegevens van de RDW.</p>
+      <p class="intro">Typ een Nederlands kenteken of scan het met je camera, en bekijk de voertuiggegevens van de RDW.</p>
     </header>
 
     <form id="zoekformulier">
@@ -194,9 +236,14 @@
                autocapitalize="characters" spellcheck="false" maxlength="10"
                aria-label="Kenteken">
       </label>
+      <button id="scanknop" class="scan-knop" type="button">📷 Scan kenteken</button>
       <button id="knop" type="submit">Opzoeken</button>
+      <!-- Onzichtbaar: op een telefoon opent capture="environment" direct de achtercamera,
+           op een laptop wordt het een gewone bestandskeuze -->
+      <input id="foto" type="file" accept="image/*" capture="environment" hidden>
     </form>
 
+    <div id="scaninfo" class="scan-info" aria-live="polite"></div>
     <div id="resultaat" aria-live="polite"></div>
 
     <footer>Gegevens: <a href="https://opendata.rdw.nl" target="_blank" rel="noopener">RDW Open Data</a></footer>
@@ -206,6 +253,9 @@
     const formulier = document.getElementById("zoekformulier");
     const invoer = document.getElementById("kenteken");
     const knop = document.getElementById("knop");
+    const scanKnop = document.getElementById("scanknop");
+    const fotoInvoer = document.getElementById("foto");
+    const scanInfo = document.getElementById("scaninfo");
     const resultaat = document.getElementById("resultaat");
 
     // Twee RDW-datasets: algemene voertuiggegevens en brandstofgegevens
@@ -218,6 +268,17 @@
     // "AB-123-c" -> "AB123C": alleen letters en cijfers, in hoofdletters
     function schoonKenteken(tekst) {
       return tekst.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    }
+
+    // "HX123B" -> "HX-123-B": streepjes komen waar letters en cijfers wisselen.
+    // Zijn er maar twee groepen (zoals "AB1234"), dan wordt de groep van 4 gesplitst.
+    function metStreepjes(kenteken) {
+      const groepen = kenteken.match(/[A-Z]+|[0-9]+/g) || [];
+      if (groepen.length === 2) {
+        const i = groepen[0].length === 4 ? 0 : 1;
+        groepen.splice(i, 1, groepen[i].slice(0, 2), groepen[i].slice(2));
+      }
+      return groepen.join("-");
     }
 
     // De RDW geeft datums als "20270312"; maak er "12 maart 2027" van
@@ -250,6 +311,10 @@
 
     function toonMelding(tekst) {
       resultaat.innerHTML = `<div class="message">${veilig(tekst)}</div>`;
+    }
+
+    function toonLaden(tekst) {
+      resultaat.innerHTML = `<p class="loading">${veilig(tekst)}</p>`;
     }
 
     // Brandstof: een hybride heeft meerdere regels (bijv. Benzine en Elektriciteit)
@@ -293,7 +358,7 @@
       resultaat.innerHTML = `
         <article class="card">
           <h2>${veilig(netjes(auto.merk))} ${veilig(netjes(auto.handelsbenaming))}</h2>
-          <p class="sub">${veilig(auto.kenteken)}</p>
+          <p class="sub">${veilig(metStreepjes(auto.kenteken))}</p>
           <dl>
             <div><dt>Merk</dt><dd>${veilig(netjes(auto.merk))}</dd></div>
             <div><dt>Model</dt><dd>${veilig(netjes(auto.handelsbenaming))}</dd></div>
@@ -318,17 +383,15 @@
       return antwoord.json();
     }
 
-    formulier.addEventListener("submit", async (event) => {
-      event.preventDefault(); // voorkom dat de pagina herlaadt
-
-      const kenteken = schoonKenteken(invoer.value);
+    // Zoekt een (schoongemaakt) kenteken op bij de RDW en toont het resultaat
+    async function zoekKenteken(kenteken) {
       if (kenteken.length !== 6) {
         toonMelding("Een Nederlands kenteken bestaat uit 6 letters en cijfers, bijvoorbeeld AB-123-C.");
         return;
       }
 
       knop.disabled = true;
-      resultaat.innerHTML = `<p class="loading">Bezig met opzoeken…</p>`;
+      toonLaden("Bezig met opzoeken…");
 
       try {
         // Beide verzoeken tegelijk versturen en wachten tot ze allebei klaar zijn
@@ -341,13 +404,308 @@
         if (voertuigen.length) {
           toonKaart(voertuigen[0], brandstoffen);
         } else {
-          toonMelding(`Kenteken ${kenteken} is niet gevonden bij de RDW. Controleer of je het goed hebt getypt.`);
+          toonMelding(`Kenteken ${metStreepjes(kenteken)} is niet gevonden bij de RDW. Controleer of je het goed hebt getypt.`);
         }
       } catch (fout) {
         toonMelding("Het opzoeken is mislukt. Controleer je internetverbinding en probeer het opnieuw.");
       } finally {
         knop.disabled = false;
       }
+    }
+
+    formulier.addEventListener("submit", (event) => {
+      event.preventDefault(); // voorkom dat de pagina herlaadt
+      zoekKenteken(schoonKenteken(invoer.value));
+    });
+
+    // Zodra je zelf iets in het veld verandert, verdwijnt de scan-uitleg
+    invoer.addEventListener("input", () => { scanInfo.innerHTML = ""; });
+
+
+    /* ================= Kenteken scannen met de camera ================= */
+
+    // Tesseract.js leest tekst uit een foto, helemaal in de browser.
+    // Het wordt pas geladen als je voor het eerst op "Scan kenteken" drukt.
+    const TESSERACT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+
+    // Alle 14 Nederlandse kentekenpatronen ("sidecodes"): L = letter, C = cijfer
+    const SIDECODES = [
+      "LLCCCC", "CCCCLL", "CCLLCC", "LLCCLL", "LLLLCC", "CCLLLL", "CCLLLC",
+      "CLLLCC", "LLCCCL", "LCCCLL", "LLLCCL", "LCCLLL", "CLLCCC", "CCCLLC",
+    ];
+
+    // Tekens die de herkenning vaak door elkaar haalt.
+    // Staat er een letter waar een cijfer hoort, of andersom, dan verbeteren we het.
+    const NAAR_CIJFER = { O: "0", Q: "0", D: "0", U: "0", I: "1", L: "1", J: "1",
+      Z: "2", S: "5", B: "8", G: "6", T: "7", A: "4" };
+    // Moderne kentekens hebben geen O; een 0 op een letterplek is dus meestal een D
+    const NAAR_LETTER = { "0": "D", "2": "Z", "5": "S", "8": "B", "6": "G", "7": "T" };
+
+    let workerBelofte = null; // de herkenner wordt maar één keer opgestart
+
+    function laadScript(src) {
+      return new Promise((klaar, mislukt) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.onload = klaar;
+        script.onerror = () => mislukt(new Error("Laden mislukt: " + src));
+        document.head.appendChild(script);
+      });
+    }
+
+    function maakHerkenner() {
+      if (!workerBelofte) {
+        workerBelofte = (async () => {
+          await laadScript(TESSERACT_URL);
+          const worker = await Tesseract.createWorker("eng", 1, {
+            logger: (m) => {
+              if (m.status === "recognizing text") {
+                toonLaden(`Kenteken herkennen… ${Math.round(m.progress * 100)}%`);
+              }
+            },
+          });
+          // Alleen hoofdletters, cijfers en streepjes: dat maakt de herkenning beter
+          await worker.setParameters({
+            tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-",
+          });
+          return worker;
+        })().catch((fout) => { workerBelofte = null; throw fout; });
+      }
+      return workerBelofte;
+    }
+
+    // Laadt de foto en tekent hem op een canvas van maximaal `maxBreedte` pixels breed
+    async function fotoNaarCanvas(bestand, maxBreedte) {
+      const url = URL.createObjectURL(bestand);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const schaal = Math.min(1, maxBreedte / img.naturalWidth);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.naturalWidth * schaal);
+        canvas.height = Math.round(img.naturalHeight * schaal);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function isGeel(r, g, b) {
+      return r > 140 && g > 110 && b < 120 && r - b > 70 && g - b > 50 && Math.abs(r - g) < 90;
+    }
+
+    // Zoekt het gele kentekenplaatje op de foto. Geeft een uitsnede terug,
+    // of null als er geen duidelijk geel vlak is.
+    function zoekGeelVlak(foto) {
+      // Rekenen op een kleine versie gaat veel sneller
+      const schaal = Math.min(1, 400 / foto.width);
+      const b = Math.round(foto.width * schaal);
+      const h = Math.round(foto.height * schaal);
+      const klein = document.createElement("canvas");
+      klein.width = b;
+      klein.height = h;
+      const ctx = klein.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(foto, 0, 0, b, h);
+      const pixels = ctx.getImageData(0, 0, b, h).data;
+
+      // Tel per rij hoeveel gele pixels er zijn
+      const geel = new Uint8Array(b * h);
+      const perRij = new Array(h).fill(0);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < b; x++) {
+          const i = (y * b + x) * 4;
+          if (isGeel(pixels[i], pixels[i + 1], pixels[i + 2])) {
+            geel[y * b + x] = 1;
+            perRij[y]++;
+          }
+        }
+      }
+
+      // Begin bij de geelste rij en breid uit naar boven en beneden
+      const besteRij = perRij.indexOf(Math.max(...perRij));
+      if (perRij[besteRij] < b * 0.05) return null;
+      const drempelRij = perRij[besteRij] * 0.2;
+      let boven = besteRij, onder = besteRij;
+      while (boven > 0 && perRij[boven - 1] > drempelRij) boven--;
+      while (onder < h - 1 && perRij[onder + 1] > drempelRij) onder++;
+
+      // Binnen die rijen: welke kolommen zijn geel?
+      const perKolom = new Array(b).fill(0);
+      for (let y = boven; y <= onder; y++) {
+        for (let x = 0; x < b; x++) perKolom[x] += geel[y * b + x];
+      }
+      const drempelKolom = (onder - boven + 1) * 0.15;
+      let links = 0, rechts = b - 1;
+      while (links < b && perKolom[links] <= drempelKolom) links++;
+      while (rechts > links && perKolom[rechts] <= drempelKolom) rechts--;
+
+      const vlakB = rechts - links + 1;
+      const vlakH = onder - boven + 1;
+      // Een kentekenplaat is ongeveer 2 tot 6 keer zo breed als hoog
+      if (vlakB < b * 0.08 || vlakB / vlakH < 1.8 || vlakB / vlakH > 7) return null;
+
+      // Uitsnijden uit de grote foto, met een kleine marge, en vergroten/verkleinen
+      // zodat de letters een goede grootte hebben voor de herkenning
+      const marge = vlakB * 0.04;
+      const sx = Math.max(0, (links - marge) / schaal);
+      const sy = Math.max(0, (boven - marge) / schaal);
+      const sb = Math.min(foto.width - sx, (vlakB + 2 * marge) / schaal);
+      const sh = Math.min(foto.height - sy, (vlakH + 2 * marge) / schaal);
+      const doelHoogte = 140;
+      const uit = document.createElement("canvas");
+      uit.height = doelHoogte;
+      uit.width = Math.round(sb * (doelHoogte / sh));
+      const uctx = uit.getContext("2d");
+      uctx.filter = "grayscale(1) contrast(1.4)";
+      uctx.drawImage(foto, sx, sy, sb, sh, 0, 0, uit.width, uit.height);
+      return uit;
+    }
+
+    // Past 6 tekens op een sidecode, met verbeteringen. Geeft null als het niet kan.
+    function pasOpPatroon(tekens, patroon) {
+      let uitkomst = "";
+      let verbeteringen = 0;
+      for (let i = 0; i < 6; i++) {
+        const t = tekens[i];
+        const isCijfer = t >= "0" && t <= "9";
+        if (patroon[i] === "C") {
+          if (isCijfer) uitkomst += t;
+          else if (NAAR_CIJFER[t]) { uitkomst += NAAR_CIJFER[t]; verbeteringen++; }
+          else return null;
+        } else {
+          if (!isCijfer) uitkomst += t;
+          else if (NAAR_LETTER[t]) { uitkomst += NAAR_LETTER[t]; verbeteringen++; }
+          else return null;
+        }
+      }
+      return { kenteken: uitkomst, verbeteringen };
+    }
+
+    // Zoekt in de herkende tekst naar het beste stukje dat op een kenteken lijkt.
+    // Bij `streng` moet het stukje helemaal los staan (handig bij een hele foto,
+    // waar ook andere tekst op kan staan, zoals een telefoonnummer).
+    function vindKenteken(tekst, streng) {
+      let beste = null;
+      for (const regel of tekst.toUpperCase().split("\n")) {
+        // Onthoud per letter/cijfer waar het in de oorspronkelijke regel stond,
+        // zodat we kunnen zien of er streepjes of spaties tussen stonden
+        const posities = [];
+        for (let i = 0; i < regel.length; i++) {
+          if (/[A-Z0-9]/.test(regel[i])) posities.push(i);
+        }
+        const schoon = posities.map((i) => regel[i]).join("");
+
+        for (let start = 0; start + 6 <= schoon.length; start++) {
+          const stukje = schoon.slice(start, start + 6);
+          const pos = posities.slice(start, start + 6);
+          for (const patroon of SIDECODES) {
+            const kandidaat = pasOpPatroon(stukje, patroon);
+            if (!kandidaat) continue;
+
+            // Score: lager is beter. Verbeteringen tellen zwaar mee.
+            let score = kandidaat.verbeteringen * 3;
+            // Staat het stukje los van andere tekens? Dan is het waarschijnlijker.
+            // (Een streepje telt niet als rand: dat staat juist ín een kenteken.)
+            const isRand = (teken) => !teken || !/[A-Z0-9-]/.test(teken);
+            const ervoor = isRand(regel[pos[0] - 1]);
+            const erna = isRand(regel[pos[5] + 1]);
+            if (streng && !(ervoor && erna)) continue;
+            if (ervoor) score -= 1;
+            if (erna) score -= 1;
+            // Staan streepjes/spaties precies op de plekken van het patroon? Bonus.
+            const grenzen = metStreepjes(kandidaat.kenteken)
+              .split("-").map((g) => g.length);
+            const grensPlekken = [grenzen[0], grenzen[0] + grenzen[1]];
+            for (let k = 1; k < 6; k++) {
+              const scheiding = pos[k] - pos[k - 1] > 1;
+              if (scheiding && grensPlekken.includes(k)) score -= 1;
+              if (scheiding && !grensPlekken.includes(k)) score += 4;
+            }
+
+            if (!beste || score < beste.score) beste = { ...kandidaat, score };
+          }
+        }
+      }
+      return beste;
+    }
+
+    // Tesseract kent verschillende leesmodi:
+    // 7 = één regel tekst, 13 = één ruwe regel (werkt beter als de plaat scheef staat),
+    // 6 = een blok tekst, 11 = losse stukjes tekst ergens op de foto
+    async function herken(worker, canvas, modus) {
+      await worker.setParameters({ tessedit_pageseg_mode: modus });
+      const { data } = await worker.recognize(canvas);
+      return data.text;
+    }
+
+    function toonScanInfo(kenteken, verbeteringen, voorbeeld) {
+      const verbeterd = verbeteringen
+        ? ` (${verbeteringen} ${verbeteringen === 1 ? "teken" : "tekens"} automatisch verbeterd)`
+        : "";
+      scanInfo.innerHTML = `
+        <img src="${voorbeeld}" alt="Uitsnede van je foto">
+        <div>
+          <p>Herkend: <span class="mini-plaat">${veilig(metStreepjes(kenteken))}</span>${veilig(verbeterd)}</p>
+          <p class="klein">Klopt dit niet? Pas het kenteken aan in het gele veld en klik op Opzoeken.</p>
+        </div>`;
+    }
+
+    async function scanFoto(bestand) {
+      scanKnop.disabled = true;
+      knop.disabled = true;
+      scanInfo.innerHTML = "";
+      toonLaden("Kenteken herkennen… (de eerste keer duurt dit iets langer)");
+
+      try {
+        const worker = await maakHerkenner();
+        const foto = await fotoNaarCanvas(bestand, 2000);
+
+        // Stap 1: probeer het gele plaatje te vinden en alleen dat te lezen
+        let gevonden = null;
+        let voorbeeld = null;
+        const uitsnede = zoekGeelVlak(foto);
+        if (uitsnede) {
+          voorbeeld = uitsnede;
+          for (const modus of ["7", "13", "6"]) {
+            gevonden = vindKenteken(await herken(worker, uitsnede, modus), false);
+            if (gevonden) break;
+          }
+        }
+        // Stap 2: lukt dat niet, lees dan de hele foto (en wees strenger)
+        if (!gevonden) {
+          const geheel = await fotoNaarCanvas(bestand, 1600);
+          gevonden = vindKenteken(await herken(worker, geheel, "11"), true);
+          voorbeeld = voorbeeld || geheel;
+        }
+
+        if (!gevonden) {
+          toonMelding("Het lukte niet om een kenteken op deze foto te herkennen. " +
+            "Tip: ga dichterbij staan en fotografeer het kenteken recht van voren, " +
+            "zodat het een groot deel van de foto vult en er geen schittering op zit.");
+          return;
+        }
+
+        invoer.value = metStreepjes(gevonden.kenteken);
+        toonScanInfo(gevonden.kenteken, gevonden.verbeteringen, voorbeeld.toDataURL("image/jpeg", 0.8));
+        await zoekKenteken(gevonden.kenteken);
+      } catch (fout) {
+        console.error(fout);
+        toonMelding("De kentekenherkenning kon niet worden gestart. " +
+          "Controleer je internetverbinding en probeer het opnieuw, of typ het kenteken zelf in.");
+      } finally {
+        scanKnop.disabled = false;
+        knop.disabled = false;
+      }
+    }
+
+    scanKnop.addEventListener("click", () => fotoInvoer.click());
+
+    fotoInvoer.addEventListener("change", () => {
+      const bestand = fotoInvoer.files[0];
+      fotoInvoer.value = ""; // zodat je dezelfde foto nog eens kunt kiezen
+      if (bestand) scanFoto(bestand);
     });
   </script>
 </body>
