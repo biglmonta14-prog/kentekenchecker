@@ -8,11 +8,9 @@
   <style>
     :root {
       /* Snelweg-achtergrond */
-      --asfalt: #46484b;
-      --wegstreep: #e8e8e2;
-      --berm: #5d7a3e;
-      --vangrail: #b9bec4;
-      --streepbreedte: clamp(6px, 1.3vw, 14px);
+      --asfalt: #26282b;
+      --wegstreep: #e4e4de;
+      --streepbreedte: clamp(10px, 2vw, 22px);
       --card: #ffffff;
       --text: #1a1d23;
       --muted: #6b7280;
@@ -50,26 +48,22 @@
       min-height: 100vh;
       /*
         Een Nederlandse snelweg met twee rijstroken, recht van bovenaf gezien.
-        Van links naar rechts: berm, vangrail, asfalt, doorgetrokken streep,
-        twee rijstroken met in het midden de onderbroken streep,
-        doorgetrokken streep, vluchtstrook en weer berm.
+        Alles is symmetrisch: links en rechts een doorgetrokken kantstreep
+        op 10% van de rand, en precies in het midden de onderbroken streep.
         Elke laag hieronder is één "schilderij"; de bovenste laag staat vooraan.
       */
       background:
         /* 1. Onderbroken middenstreep: kort wit stuk, lang stuk niets (verhouding 1 : 3) */
         repeating-linear-gradient(180deg,
-          var(--wegstreep) 0 160px, transparent 160px 640px)
-          42% 0 / var(--streepbreedte) 100% no-repeat,
-        /* 2. Berm, vangrail en de twee doorgetrokken kantstrepen */
+          var(--wegstreep) 0 180px, transparent 180px 720px)
+          50% 0 / var(--streepbreedte) 100% no-repeat,
+        /* 2. De twee doorgetrokken kantstrepen, even ver van de linker- en rechterrand */
         linear-gradient(90deg,
-          var(--berm) 0 2.5%,
-          #8a9096 2.5% 2.8%, var(--vangrail) 2.8% 3.4%, #8a9096 3.4% 3.7%,
-          transparent 3.7% 6%,
-          var(--wegstreep) 6% calc(6% + var(--streepbreedte)),
-          transparent calc(6% + var(--streepbreedte)) 78%,
-          var(--wegstreep) 78% calc(78% + var(--streepbreedte)),
-          transparent calc(78% + var(--streepbreedte)) 96.5%,
-          var(--berm) 96.5%),
+          transparent 0 10%,
+          var(--wegstreep) 10% calc(10% + var(--streepbreedte)),
+          transparent calc(10% + var(--streepbreedte)) calc(90% - var(--streepbreedte)),
+          var(--wegstreep) calc(90% - var(--streepbreedte)) 90%,
+          transparent 90%),
         /* 3. Korrel van het asfalt (een klein ruisplaatje dat zich herhaalt) */
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.55'/%3E%3C/filter%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='1' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -0.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23l)'/%3E%3C/svg%3E"),
         /* 4. De kleur van het asfalt */
