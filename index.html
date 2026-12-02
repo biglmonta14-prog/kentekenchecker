@@ -137,6 +137,34 @@
     .scan-knop { background: rgba(255, 255, 255, 0.16); }
     .scan-knop:hover { background: rgba(255, 255, 255, 0.28); }
 
+    /* Tabbladen: één auto opzoeken of twee vergelijken */
+    .tabs {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.18);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+    .tabs button {
+      border: 0;
+      background: transparent;
+      padding: 8px 16px;
+      font-size: 0.95rem;
+    }
+    .tabs button:hover { background: rgba(255, 255, 255, 0.12); }
+    .tabs button[aria-selected="true"] { background: var(--card); color: var(--text); }
+
+    /* Vergelijkformulier: twee kentekenvelden met elk een eigen scanknop */
+    #vergelijkformulier { grid-template-columns: 1fr 1fr; }
+    #vergelijkformulier[hidden], #zoekformulier[hidden] { display: none; }
+    #vergelijkformulier > div { min-width: 0; } /* laat de velden smaller worden dan hun inhoud */
+    .veld-groep { display: flex; gap: 8px; min-width: 0; }
+    .veld-groep .plate-input { flex: 1; }
+    .veld-groep .scan-knop { padding: 0 12px; font-size: 1.2rem; }
+    .vergelijk-knop { grid-column: 1 / -1; padding: 12px; }
+    .label-auto { color: #fff; font-size: 0.85rem; font-weight: 600; margin: 0 0 4px; }
+
     /* Meldingen */
     .message {
       padding: 14px 16px;
@@ -207,13 +235,47 @@
     .slecht { color: var(--bad); }
     .klein { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
 
+    .kaart-actie {
+      margin-top: 22px;
+      width: 100%;
+      padding: 12px;
+      border-color: var(--border);
+    }
+
+    /* Vergelijkingskaart: per eigenschap een label met twee waarden ernaast */
+    .vergelijk-kop, .vergelijk-rij {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 20px;
+    }
+    .vergelijk-kop { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .vergelijk-kop h2 { font-size: 1.15rem; margin: 6px 0 0; }
+    .vergelijk-lijst { display: block; }
+    .vergelijk-rij { padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .vergelijk-rij:last-child { border-bottom: 0; padding-bottom: 0; }
+    .vergelijk-rij dt { grid-column: 1 / -1; }
+    .vergelijk-rij dd { margin: 0; }
+    .vergelijk-rij.gelijk dd { color: var(--muted); }
+    .gelijk-teken { text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 0 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(21, 128, 61, 0.12);
+      color: var(--ok);
+      vertical-align: 2px;
+    }
+
     footer { margin-top: 28px; font-size: 0.85rem; color: #fff; opacity: 0.85; text-align: center; }
     footer a { color: inherit; }
 
     @media (max-width: 560px) {
       body { padding-top: 28px; }
       h1 { font-size: 1.7rem; }
-      form { grid-template-columns: 1fr; }
+      form, #vergelijkformulier { grid-template-columns: 1fr; }
       button { padding: 14px; }
       dl { grid-template-columns: 1fr; }
     }
@@ -229,6 +291,11 @@
       <p class="intro">Typ een Nederlands kenteken of scan het met je camera, en bekijk de voertuiggegevens van de RDW.</p>
     </header>
 
+    <div class="tabs" role="tablist">
+      <button id="tab-enkel" type="button" role="tab" aria-selected="true">Opzoeken</button>
+      <button id="tab-vergelijk" type="button" role="tab" aria-selected="false">⇄ Vergelijken</button>
+    </div>
+
     <form id="zoekformulier">
       <label class="plate-input">
         <span class="nl">NL</span>
@@ -238,10 +305,41 @@
       </label>
       <button id="scanknop" class="scan-knop" type="button">📷 Scan kenteken</button>
       <button id="knop" type="submit">Opzoeken</button>
-      <!-- Onzichtbaar: op een telefoon opent capture="environment" direct de achtercamera,
-           op een laptop wordt het een gewone bestandskeuze -->
-      <input id="foto" type="file" accept="image/*" capture="environment" hidden>
     </form>
+
+    <form id="vergelijkformulier" hidden>
+      <div>
+        <p class="label-auto">Auto 1</p>
+        <div class="veld-groep">
+          <label class="plate-input">
+            <span class="nl">NL</span>
+            <input id="kenteken1" type="text" placeholder="AB-123-C" autocomplete="off"
+                   autocapitalize="characters" spellcheck="false" maxlength="10"
+                   aria-label="Kenteken auto 1">
+          </label>
+          <button class="scan-knop" type="button" data-doel="kenteken1"
+                  aria-label="Scan kenteken auto 1" title="Scan kenteken">📷</button>
+        </div>
+      </div>
+      <div>
+        <p class="label-auto">Auto 2</p>
+        <div class="veld-groep">
+          <label class="plate-input">
+            <span class="nl">NL</span>
+            <input id="kenteken2" type="text" placeholder="XY-45-ZZ" autocomplete="off"
+                   autocapitalize="characters" spellcheck="false" maxlength="10"
+                   aria-label="Kenteken auto 2">
+          </label>
+          <button class="scan-knop" type="button" data-doel="kenteken2"
+                  aria-label="Scan kenteken auto 2" title="Scan kenteken">📷</button>
+        </div>
+      </div>
+      <button id="vergelijkknop" class="vergelijk-knop" type="submit">Vergelijken</button>
+    </form>
+
+    <!-- Onzichtbaar: op een telefoon opent capture="environment" direct de achtercamera,
+         op een laptop wordt het een gewone bestandskeuze -->
+    <input id="foto" type="file" accept="image/*" capture="environment" hidden>
 
     <div id="scaninfo" class="scan-info" aria-live="polite"></div>
     <div id="resultaat" aria-live="polite"></div>
@@ -257,6 +355,13 @@
     const fotoInvoer = document.getElementById("foto");
     const scanInfo = document.getElementById("scaninfo");
     const resultaat = document.getElementById("resultaat");
+    const vergelijkFormulier = document.getElementById("vergelijkformulier");
+    const invoer1 = document.getElementById("kenteken1");
+    const invoer2 = document.getElementById("kenteken2");
+    const tabEnkel = document.getElementById("tab-enkel");
+    const tabVergelijk = document.getElementById("tab-vergelijk");
+
+    let modus = "enkel"; // "enkel" of "vergelijk"
 
     // Twee RDW-datasets: algemene voertuiggegevens en brandstofgegevens
     const RDW_VOERTUIG = "https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken=";
@@ -374,7 +479,15 @@
             <div><dt>Kilometerstand (NAP)</dt><dd class="${nap.klasse}">${veilig(nap.tekst)}</dd></div>
             <div><dt>Importauto</dt><dd>${veilig(imp.tekst)}<span class="klein">${veilig(imp.extra)}</span></dd></div>
           </dl>
+          <button type="button" class="kaart-actie" id="vergelijk-met">⇄ Vergelijk met een andere auto</button>
         </article>`;
+
+      document.getElementById("vergelijk-met").addEventListener("click", () => {
+        wisselModus("vergelijk");
+        invoer1.value = metStreepjes(auto.kenteken);
+        invoer2.value = "";
+        invoer2.focus();
+      });
     }
 
     async function haalOp(url) {
@@ -383,10 +496,24 @@
       return antwoord.json();
     }
 
+    // Haalt de gegevens van één auto op. Geeft null als het kenteken niet bestaat.
+    async function haalAutoOp(kenteken) {
+      // Beide verzoeken tegelijk versturen en wachten tot ze allebei klaar zijn
+      const code = encodeURIComponent(kenteken);
+      const [voertuigen, brandstoffen] = await Promise.all([
+        haalOp(RDW_VOERTUIG + code),
+        haalOp(RDW_BRANDSTOF + code).catch(() => []), // brandstof is "nice to have"
+      ]);
+      if (!voertuigen.length) return null;
+      return { auto: voertuigen[0], brandstof: brandstoffen };
+    }
+
+    const FOUT_LENGTE = "Een Nederlands kenteken bestaat uit 6 letters en cijfers, bijvoorbeeld AB-123-C.";
+
     // Zoekt een (schoongemaakt) kenteken op bij de RDW en toont het resultaat
     async function zoekKenteken(kenteken) {
       if (kenteken.length !== 6) {
-        toonMelding("Een Nederlands kenteken bestaat uit 6 letters en cijfers, bijvoorbeeld AB-123-C.");
+        toonMelding(FOUT_LENGTE);
         return;
       }
 
@@ -394,15 +521,9 @@
       toonLaden("Bezig met opzoeken…");
 
       try {
-        // Beide verzoeken tegelijk versturen en wachten tot ze allebei klaar zijn
-        const code = encodeURIComponent(kenteken);
-        const [voertuigen, brandstoffen] = await Promise.all([
-          haalOp(RDW_VOERTUIG + code),
-          haalOp(RDW_BRANDSTOF + code).catch(() => []), // brandstof is "nice to have"
-        ]);
-
-        if (voertuigen.length) {
-          toonKaart(voertuigen[0], brandstoffen);
+        const gevonden = await haalAutoOp(kenteken);
+        if (gevonden) {
+          toonKaart(gevonden.auto, gevonden.brandstof);
         } else {
           toonMelding(`Kenteken ${metStreepjes(kenteken)} is niet gevonden bij de RDW. Controleer of je het goed hebt getypt.`);
         }
@@ -418,8 +539,143 @@
       zoekKenteken(schoonKenteken(invoer.value));
     });
 
-    // Zodra je zelf iets in het veld verandert, verdwijnt de scan-uitleg
-    invoer.addEventListener("input", () => { scanInfo.innerHTML = ""; });
+    // Zodra je zelf iets in een veld verandert, verdwijnt de scan-uitleg
+    for (const veld of [invoer, invoer1, invoer2]) {
+      veld.addEventListener("input", () => { scanInfo.innerHTML = ""; });
+    }
+
+
+    /* ================= Twee auto's vergelijken ================= */
+
+    function wisselModus(nieuw) {
+      modus = nieuw;
+      formulier.hidden = modus !== "enkel";
+      vergelijkFormulier.hidden = modus !== "vergelijk";
+      tabEnkel.setAttribute("aria-selected", modus === "enkel");
+      tabVergelijk.setAttribute("aria-selected", modus === "vergelijk");
+      resultaat.innerHTML = "";
+      scanInfo.innerHTML = "";
+    }
+
+    tabEnkel.addEventListener("click", () => wisselModus("enkel"));
+    tabVergelijk.addEventListener("click", () => wisselModus("vergelijk"));
+
+    // Hoe oud is de auto? "20190415" -> 7 (hele jaren)
+    function leeftijd(datum) {
+      if (!datum || datum.length !== 8) return null;
+      const nu = new Date();
+      let jaren = nu.getFullYear() - Number(datum.slice(0, 4));
+      const maandDag = (nu.getMonth() + 1) * 100 + nu.getDate();
+      if (maandDag < Number(datum.slice(4, 8))) jaren--;
+      return jaren;
+    }
+
+    // Een "voordeel"-label bij de waarde die er gunstiger uitspringt
+    function tag(tekst) {
+      return tekst ? ` <span class="tag">${veilig(tekst)}</span>` : "";
+    }
+
+    function toonVergelijking(a, b) {
+      const vandaag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      const autos = [a, b];
+
+      // Kleine hulpfunctie: maakt één rij met een label en twee waarden.
+      // `teksten` is wat je ziet, `extra` is optionele HTML erachter (zoals een label).
+      function rij(label, teksten, extra = ["", ""], klassen = ["", ""]) {
+        const gelijk = teksten[0] === teksten[1];
+        return `
+          <div class="vergelijk-rij${gelijk ? " gelijk" : ""}">
+            <dt>${veilig(label)}${gelijk ? ' <span class="gelijk-teken">· gelijk</span>' : ""}</dt>
+            <dd class="${klassen[0]}">${veilig(teksten[0])}${extra[0]}</dd>
+            <dd class="${klassen[1]}">${veilig(teksten[1])}${extra[1]}</dd>
+          </div>`;
+      }
+
+      // Catalogusprijs: bij de duurdere auto staat hoeveel duurder
+      const prijzen = autos.map((x) => Number(x.auto.catalogusprijs) || null);
+      let prijsExtra = ["", ""];
+      if (prijzen[0] && prijzen[1] && prijzen[0] !== prijzen[1]) {
+        const duur = prijzen[0] > prijzen[1] ? 0 : 1;
+        prijsExtra[duur] = `<span class="klein">${prijs(Math.abs(prijzen[0] - prijzen[1]))} duurder</span>`;
+      }
+
+      // Leeftijd: de nieuwste auto krijgt het label "nieuwer"
+      const toelating = autos.map((x) => x.auto.datum_eerste_toelating || "");
+      const jaren = toelating.map(leeftijd);
+      const leeftijdExtra = jaren.map((j) =>
+        j === null ? "" : `<span class="klein">${j} jaar oud</span>`);
+      if (toelating[0] && toelating[1] && toelating[0] !== toelating[1]) {
+        const nieuw = toelating[0] > toelating[1] ? 0 : 1;
+        leeftijdExtra[nieuw] = tag("nieuwer") + leeftijdExtra[nieuw];
+      }
+
+      // APK: groen als geldig, en een label bij de auto die het langst geldig is
+      const apk = autos.map((x) => x.auto.vervaldatum_apk || "");
+      const apkKlassen = apk.map((d) => (d ? (d >= vandaag ? "goed" : "let-op") : ""));
+      const apkExtra = ["", ""];
+      if (apk[0] && apk[1] && apk[0] !== apk[1]) {
+        apkExtra[apk[0] > apk[1] ? 0 : 1] = tag("langer geldig");
+      }
+
+      const nap = autos.map((x) => napOordeel(x.auto.tellerstandoordeel));
+      const imp = autos.map((x) => importInfo(x.auto));
+
+      resultaat.innerHTML = `
+        <article class="card">
+          <div class="vergelijk-kop">
+            ${autos.map((x) => `
+              <div>
+                <span class="mini-plaat">${veilig(metStreepjes(x.auto.kenteken))}</span>
+                <h2>${veilig(netjes(x.auto.merk))} ${veilig(netjes(x.auto.handelsbenaming))}</h2>
+              </div>`).join("")}
+          </div>
+          <dl class="vergelijk-lijst">
+            ${rij("Merk", autos.map((x) => netjes(x.auto.merk)))}
+            ${rij("Model", autos.map((x) => netjes(x.auto.handelsbenaming)))}
+            ${rij("Kleur", autos.map((x) => netjes(x.auto.eerste_kleur)))}
+            ${rij("Brandstof", autos.map((x) => brandstofTekst(x.brandstof)))}
+            ${rij("Catalogusprijs", autos.map((x) => prijs(x.auto.catalogusprijs)), prijsExtra)}
+            ${rij("Eerste toelating", toelating.map(leesbareDatum), leeftijdExtra)}
+            ${rij("APK geldig tot", apk.map(leesbareDatum), apkExtra, apkKlassen)}
+            ${rij("Kilometerstand (NAP)", nap.map((n) => n.tekst), ["", ""], nap.map((n) => n.klasse))}
+            ${rij("Importauto", imp.map((i) => i.tekst),
+                  imp.map((i) => (i.extra ? `<span class="klein">${veilig(i.extra)}</span>` : "")))}
+          </dl>
+        </article>`;
+    }
+
+    async function vergelijkAutos() {
+      const k1 = schoonKenteken(invoer1.value);
+      const k2 = schoonKenteken(invoer2.value);
+      if (k1.length !== 6 || k2.length !== 6) {
+        toonMelding("Vul bij allebei de auto's een kenteken in. " + FOUT_LENGTE);
+        return;
+      }
+
+      const vergelijkKnop = document.getElementById("vergelijkknop");
+      vergelijkKnop.disabled = true;
+      toonLaden("Bezig met opzoeken…");
+
+      try {
+        const [a, b] = await Promise.all([haalAutoOp(k1), haalAutoOp(k2)]);
+        const nietGevonden = [[k1, a], [k2, b]].filter(([, x]) => !x).map(([k]) => metStreepjes(k));
+        if (nietGevonden.length) {
+          toonMelding(`Kenteken ${nietGevonden.join(" en ")} ${nietGevonden.length === 1 ? "is" : "zijn"} ` +
+            "niet gevonden bij de RDW. Controleer of je het goed hebt getypt.");
+        } else {
+          toonVergelijking(a, b);
+        }
+      } catch (fout) {
+        toonMelding("Het opzoeken is mislukt. Controleer je internetverbinding en probeer het opnieuw.");
+      } finally {
+        vergelijkKnop.disabled = false;
+      }
+    }
+
+    vergelijkFormulier.addEventListener("submit", (event) => {
+      event.preventDefault();
+      vergelijkAutos();
+    });
 
 
     /* ================= Kenteken scannen met de camera ================= */
@@ -648,13 +904,19 @@
         <img src="${voorbeeld}" alt="Uitsnede van je foto">
         <div>
           <p>Herkend: <span class="mini-plaat">${veilig(metStreepjes(kenteken))}</span>${veilig(verbeterd)}</p>
-          <p class="klein">Klopt dit niet? Pas het kenteken aan in het gele veld en klik op Opzoeken.</p>
+          <p class="klein">Klopt dit niet? Pas het kenteken aan in het gele veld en zoek opnieuw.</p>
         </div>`;
     }
 
+    // In welk veld komt het gescande kenteken? (Bij vergelijken zijn er twee.)
+    let scanDoel = invoer;
+
+    function zetKnoppen(aan) {
+      document.querySelectorAll("form button").forEach((k) => { k.disabled = !aan; });
+    }
+
     async function scanFoto(bestand) {
-      scanKnop.disabled = true;
-      knop.disabled = true;
+      zetKnoppen(false);
       scanInfo.innerHTML = "";
       toonLaden("Kenteken herkennen… (de eerste keer duurt dit iets langer)");
 
@@ -687,20 +949,38 @@
           return;
         }
 
-        invoer.value = metStreepjes(gevonden.kenteken);
+        scanDoel.value = metStreepjes(gevonden.kenteken);
         toonScanInfo(gevonden.kenteken, gevonden.verbeteringen, voorbeeld.toDataURL("image/jpeg", 0.8));
-        await zoekKenteken(gevonden.kenteken);
+
+        if (modus === "enkel") {
+          await zoekKenteken(gevonden.kenteken);
+        } else if (schoonKenteken(invoer1.value).length === 6 && schoonKenteken(invoer2.value).length === 6) {
+          await vergelijkAutos(); // beide kentekens bekend: meteen vergelijken
+        } else {
+          resultaat.innerHTML = "";
+          (scanDoel === invoer1 ? invoer2 : invoer1).focus(); // nu het andere kenteken
+        }
       } catch (fout) {
         console.error(fout);
         toonMelding("De kentekenherkenning kon niet worden gestart. " +
           "Controleer je internetverbinding en probeer het opnieuw, of typ het kenteken zelf in.");
       } finally {
-        scanKnop.disabled = false;
-        knop.disabled = false;
+        zetKnoppen(true);
       }
     }
 
-    scanKnop.addEventListener("click", () => fotoInvoer.click());
+    scanKnop.addEventListener("click", () => {
+      scanDoel = invoer;
+      fotoInvoer.click();
+    });
+
+    // De 📷-knoppen bij het vergelijken: data-doel zegt in welk veld het kenteken komt
+    document.querySelectorAll("#vergelijkformulier .scan-knop").forEach((k) => {
+      k.addEventListener("click", () => {
+        scanDoel = document.getElementById(k.dataset.doel);
+        fotoInvoer.click();
+      });
+    });
 
     fotoInvoer.addEventListener("change", () => {
       const bestand = fotoInvoer.files[0];
