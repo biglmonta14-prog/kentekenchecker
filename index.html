@@ -7,33 +7,37 @@
   <meta name="description" content="Zoek gegevens van een Nederlands kenteken op via de open data van de RDW.">
   <style>
     :root {
-      --bg: #f4f5f7;
+      --bg-links: #3f5f7f;   /* mat blauw */
+      --bg-rechts: #a85d2e;  /* mat oranje */
       --card: #ffffff;
       --text: #1a1d23;
       --muted: #6b7280;
       --border: #e3e5e9;
-      --accent: #1d4ed8;
-      --accent-hover: #1e40af;
+      --accent: #2f4a66;
+      --accent-hover: #24394f;
       --plate: #f7c600;
       --plate-blue: #003399;
       --error-bg: #fdecec;
       --error-text: #a61b1b;
       --ok: #15803d;
       --warn: #b45309;
+      --bad: #b91c1c;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #111318;
+        --bg-links: #263a4f;
+        --bg-rechts: #6e3d1f;
         --card: #1b1e25;
         --text: #eceef2;
         --muted: #9aa1ad;
         --border: #2c303a;
-        --accent: #3b82f6;
-        --accent-hover: #60a5fa;
+        --accent: #4f7aa3;
+        --accent-hover: #6590b8;
         --error-bg: #3a1a1a;
         --error-text: #fca5a5;
         --ok: #4ade80;
         --warn: #fbbf24;
+        --bad: #f87171;
       }
     }
 
@@ -42,7 +46,9 @@
     body {
       margin: 0;
       min-height: 100vh;
-      background: var(--bg);
+      /* Twee vlakken: links blauw, rechts oranje, met een harde scheiding in het midden */
+      background: linear-gradient(90deg, var(--bg-links) 50%, var(--bg-rechts) 50%);
+      background-color: var(--bg-links);
       color: var(--text);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       line-height: 1.5;
@@ -51,10 +57,25 @@
       padding: 48px 16px;
     }
 
-    main { width: 100%; max-width: 520px; }
+    main { width: 100%; max-width: 560px; }
 
-    h1 { font-size: 1.75rem; margin: 0 0 4px; letter-spacing: -0.02em; }
-    .intro { color: var(--muted); margin: 0 0 28px; }
+    header { color: #fff; margin-bottom: 28px; }
+    .titel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+    }
+    h1 { font-size: 2rem; margin: 0; letter-spacing: -0.02em; }
+    .badge {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .intro { margin: 8px 0 0; opacity: 0.9; }
 
     /* Zoekformulier */
     form { display: flex; gap: 10px; margin-bottom: 24px; }
@@ -91,10 +112,10 @@
       outline: none;
     }
     .plate-input input::placeholder { color: rgba(0, 0, 0, 0.35); }
-    .plate-input:focus-within { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5); }
+    .plate-input:focus-within { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6); }
 
     button {
-      border: 0;
+      border: 2px solid rgba(255, 255, 255, 0.5);
       border-radius: 8px;
       background: var(--accent);
       color: #fff;
@@ -114,7 +135,7 @@
       background: var(--error-bg);
       color: var(--error-text);
     }
-    .loading { color: var(--muted); }
+    .loading { color: #fff; }
 
     /* Resultaatkaart */
     .card {
@@ -122,22 +143,34 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 24px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
     }
     .card h2 { margin: 0; font-size: 1.4rem; }
     .card .sub { color: var(--muted); margin: 2px 0 18px; }
+    .card h3 {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 22px 0 12px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
 
     dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
     dt { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     dd { margin: 2px 0 0; font-weight: 600; }
-    .apk-ok { color: var(--ok); }
-    .apk-verlopen { color: var(--warn); }
+    .goed { color: var(--ok); }
+    .let-op { color: var(--warn); }
+    .slecht { color: var(--bad); }
+    .klein { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
 
-    footer { margin-top: 28px; font-size: 0.85rem; color: var(--muted); text-align: center; }
+    footer { margin-top: 28px; font-size: 0.85rem; color: #fff; opacity: 0.85; text-align: center; }
     footer a { color: inherit; }
 
     @media (max-width: 480px) {
       body { padding-top: 28px; }
+      h1 { font-size: 1.7rem; }
       form { flex-direction: column; }
       button { padding: 14px; }
       dl { grid-template-columns: 1fr; }
@@ -146,8 +179,13 @@
 </head>
 <body>
   <main>
-    <h1>Kentekenchecker</h1>
-    <p class="intro">Typ een Nederlands kenteken en bekijk de voertuiggegevens van de RDW.</p>
+    <header>
+      <div class="titel">
+        <h1>Kentekenchecker</h1>
+        <span class="badge">de beste van Nederland</span>
+      </div>
+      <p class="intro">Typ een Nederlands kenteken en bekijk de voertuiggegevens van de RDW.</p>
+    </header>
 
     <form id="zoekformulier">
       <label class="plate-input">
@@ -169,6 +207,10 @@
     const invoer = document.getElementById("kenteken");
     const knop = document.getElementById("knop");
     const resultaat = document.getElementById("resultaat");
+
+    // Twee RDW-datasets: algemene voertuiggegevens en brandstofgegevens
+    const RDW_VOERTUIG = "https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken=";
+    const RDW_BRANDSTOF = "https://opendata.rdw.nl/resource/8ys7-d773.json?kenteken=";
 
     const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni",
       "juli", "augustus", "september", "oktober", "november", "december"];
@@ -210,12 +252,43 @@
       resultaat.innerHTML = `<div class="message">${veilig(tekst)}</div>`;
     }
 
-    function toonKaart(auto) {
+    // Brandstof: een hybride heeft meerdere regels (bijv. Benzine en Elektriciteit)
+    function brandstofTekst(regels) {
+      if (!regels.length) return "Onbekend";
+      const namen = regels.map((r) =>
+        r.brandstof_omschrijving === "Elektriciteit" ? "Elektrisch" : r.brandstof_omschrijving);
+      if (namen.length === 1) return namen[0];
+      return namen.join(" + ") + " (hybride)";
+    }
+
+    // NAP: de RDW beoordeelt of de kilometerstand logisch is
+    function napOordeel(oordeel) {
+      if (oordeel === "Logisch") return { tekst: "Logisch ✓", klasse: "goed" };
+      if (oordeel === "Onlogisch") return { tekst: "Onlogisch ✗", klasse: "slecht" };
+      return { tekst: oordeel || "Geen oordeel", klasse: "let-op" };
+    }
+
+    // Import: de auto was al ergens anders toegelaten vóór de eerste
+    // registratie in Nederland, dus de twee datums verschillen
+    function importInfo(auto) {
+      const wereld = auto.datum_eerste_toelating;
+      const nl = auto.datum_eerste_tenaamstelling_in_nederland;
+      if (!wereld || !nl) return { tekst: "Onbekend", extra: "" };
+      if (wereld === nl) return { tekst: "Nee", extra: "" };
+      return {
+        tekst: "Ja, geïmporteerd",
+        extra: `In Nederland sinds ${leesbareDatum(nl)}`,
+      };
+    }
+
+    function toonKaart(auto, brandstofRegels) {
       // Is de APK nog geldig? Vergelijk "20270312" met de datum van vandaag
       const vandaag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
       const apkKlasse = auto.vervaldatum_apk
-        ? (auto.vervaldatum_apk >= vandaag ? "apk-ok" : "apk-verlopen")
+        ? (auto.vervaldatum_apk >= vandaag ? "goed" : "let-op")
         : "";
+      const nap = napOordeel(auto.tellerstandoordeel);
+      const imp = importInfo(auto);
 
       resultaat.innerHTML = `
         <article class="card">
@@ -225,19 +298,24 @@
             <div><dt>Merk</dt><dd>${veilig(netjes(auto.merk))}</dd></div>
             <div><dt>Model</dt><dd>${veilig(netjes(auto.handelsbenaming))}</dd></div>
             <div><dt>Kleur</dt><dd>${veilig(netjes(auto.eerste_kleur))}</dd></div>
+            <div><dt>Brandstof</dt><dd>${veilig(brandstofTekst(brandstofRegels))}</dd></div>
+            <div><dt>Catalogusprijs</dt><dd>${prijs(auto.catalogusprijs)}</dd></div>
+          </dl>
+
+          <h3>Geschiedenis</h3>
+          <dl>
             <div><dt>Eerste toelating</dt><dd>${leesbareDatum(auto.datum_eerste_toelating)}</dd></div>
             <div><dt>APK geldig tot</dt><dd class="${apkKlasse}">${leesbareDatum(auto.vervaldatum_apk)}</dd></div>
-            <div><dt>Catalogusprijs</dt><dd>${prijs(auto.catalogusprijs)}</dd></div>
+            <div><dt>Kilometerstand (NAP)</dt><dd class="${nap.klasse}">${veilig(nap.tekst)}</dd></div>
+            <div><dt>Importauto</dt><dd>${veilig(imp.tekst)}<span class="klein">${veilig(imp.extra)}</span></dd></div>
           </dl>
         </article>`;
     }
 
-    async function zoekOp(kenteken) {
-      const url = "https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken=" + encodeURIComponent(kenteken);
+    async function haalOp(url) {
       const antwoord = await fetch(url);
       if (!antwoord.ok) throw new Error("Serverfout " + antwoord.status);
-      const lijst = await antwoord.json();
-      return lijst[0]; // undefined als het kenteken niet bestaat
+      return antwoord.json();
     }
 
     formulier.addEventListener("submit", async (event) => {
@@ -253,9 +331,15 @@
       resultaat.innerHTML = `<p class="loading">Bezig met opzoeken…</p>`;
 
       try {
-        const auto = await zoekOp(kenteken);
-        if (auto) {
-          toonKaart(auto);
+        // Beide verzoeken tegelijk versturen en wachten tot ze allebei klaar zijn
+        const code = encodeURIComponent(kenteken);
+        const [voertuigen, brandstoffen] = await Promise.all([
+          haalOp(RDW_VOERTUIG + code),
+          haalOp(RDW_BRANDSTOF + code).catch(() => []), // brandstof is "nice to have"
+        ]);
+
+        if (voertuigen.length) {
+          toonKaart(voertuigen[0], brandstoffen);
         } else {
           toonMelding(`Kenteken ${kenteken} is niet gevonden bij de RDW. Controleer of je het goed hebt getypt.`);
         }
