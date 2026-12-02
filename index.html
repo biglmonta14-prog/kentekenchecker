@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kentekenchecker</title>
+  <meta name="description" content="Zoek gegevens van een Nederlands kenteken op via de open data van de RDW.">
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1a1d23;
+      --muted: #6b7280;
+      --border: #e3e5e9;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --plate: #f7c600;
+      --plate-blue: #003399;
+      --error-bg: #fdecec;
+      --error-text: #a61b1b;
+      --ok: #15803d;
+      --warn: #b45309;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111318;
+        --card: #1b1e25;
+        --text: #eceef2;
+        --muted: #9aa1ad;
+        --border: #2c303a;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --error-bg: #3a1a1a;
+        --error-text: #fca5a5;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      display: flex;
+      justify-content: center;
+      padding: 48px 16px;
+    }
+
+    main { width: 100%; max-width: 520px; }
+
+    h1 { font-size: 1.75rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+    .intro { color: var(--muted); margin: 0 0 28px; }
+
+    /* Zoekformulier */
+    form { display: flex; gap: 10px; margin-bottom: 24px; }
+
+    .plate-input {
+      flex: 1;
+      display: flex;
+      align-items: stretch;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid #111;
+      background: var(--plate);
+    }
+    .plate-input .nl {
+      background: var(--plate-blue);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: flex-end;
+      padding: 0 8px 6px;
+    }
+    .plate-input input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: #111;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 10px 12px;
+      outline: none;
+    }
+    .plate-input input::placeholder { color: rgba(0, 0, 0, 0.35); }
+    .plate-input:focus-within { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5); }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      padding: 0 22px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+
+    /* Meldingen */
+    .message {
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: var(--error-bg);
+      color: var(--error-text);
+    }
+    .loading { color: var(--muted); }
+
+    /* Resultaatkaart */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    }
+    .card h2 { margin: 0; font-size: 1.4rem; }
+    .card .sub { color: var(--muted); margin: 2px 0 18px; }
+
+    dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+    dt { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    dd { margin: 2px 0 0; font-weight: 600; }
+    .apk-ok { color: var(--ok); }
+    .apk-verlopen { color: var(--warn); }
+
+    footer { margin-top: 28px; font-size: 0.85rem; color: var(--muted); text-align: center; }
+    footer a { color: inherit; }
+
+    @media (max-width: 480px) {
+      body { padding-top: 28px; }
+      form { flex-direction: column; }
+      button { padding: 14px; }
+      dl { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Kentekenchecker</h1>
+    <p class="intro">Typ een Nederlands kenteken en bekijk de voertuiggegevens van de RDW.</p>
+
+    <form id="zoekformulier">
+      <label class="plate-input">
+        <span class="nl">NL</span>
+        <input id="kenteken" type="text" placeholder="AB-123-C" autocomplete="off"
+               autocapitalize="characters" spellcheck="false" maxlength="10"
+               aria-label="Kenteken">
+      </label>
+      <button id="knop" type="submit">Opzoeken</button>
+    </form>
+
+    <div id="resultaat" aria-live="polite"></div>
+
+    <footer>Gegevens: <a href="https://opendata.rdw.nl" target="_blank" rel="noopener">RDW Open Data</a></footer>
+  </main>
+
+  <script>
+    const formulier = document.getElementById("zoekformulier");
+    const invoer = document.getElementById("kenteken");
+    const knop = document.getElementById("knop");
+    const resultaat = document.getElementById("resultaat");
+
+    const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni",
+      "juli", "augustus", "september", "oktober", "november", "december"];
+
+    // "AB-123-c" -> "AB123C": alleen letters en cijfers, in hoofdletters
+    function schoonKenteken(tekst) {
+      return tekst.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    }
+
+    // De RDW geeft datums als "20270312"; maak er "12 maart 2027" van
+    function leesbareDatum(waarde) {
+      if (!waarde || waarde.length !== 8) return "Onbekend";
+      const jaar = waarde.slice(0, 4);
+      const maand = Number(waarde.slice(4, 6));
+      const dag = Number(waarde.slice(6, 8));
+      return `${dag} ${MAANDEN[maand - 1]} ${jaar}`;
+    }
+
+    function prijs(waarde) {
+      if (!waarde) return "Onbekend";
+      return new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR",
+        maximumFractionDigits: 0 }).format(Number(waarde));
+    }
+
+    // "VOLKSWAGEN" -> "Volkswagen"
+    function netjes(tekst) {
+      if (!tekst || tekst === "Niet geregistreerd") return "Onbekend";
+      return tekst.toLowerCase().replace(/(^|[\s-])\S/g, (l) => l.toUpperCase());
+    }
+
+    // Voorkomt dat tekst uit de API als HTML wordt uitgevoerd
+    function veilig(tekst) {
+      const div = document.createElement("div");
+      div.textContent = tekst;
+      return div.innerHTML;
+    }
+
+    function toonMelding(tekst) {
+      resultaat.innerHTML = `<div class="message">${veilig(tekst)}</div>`;
+    }
+
+    function toonKaart(auto) {
+      // Is de APK nog geldig? Vergelijk "20270312" met de datum van vandaag
+      const vandaag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      const apkKlasse = auto.vervaldatum_apk
+        ? (auto.vervaldatum_apk >= vandaag ? "apk-ok" : "apk-verlopen")
+        : "";
+
+      resultaat.innerHTML = `
+        <article class="card">
+          <h2>${veilig(netjes(auto.merk))} ${veilig(netjes(auto.handelsbenaming))}</h2>
+          <p class="sub">${veilig(auto.kenteken)}</p>
+          <dl>
+            <div><dt>Merk</dt><dd>${veilig(netjes(auto.merk))}</dd></div>
+            <div><dt>Model</dt><dd>${veilig(netjes(auto.handelsbenaming))}</dd></div>
+            <div><dt>Kleur</dt><dd>${veilig(netjes(auto.eerste_kleur))}</dd></div>
+            <div><dt>Eerste toelating</dt><dd>${leesbareDatum(auto.datum_eerste_toelating)}</dd></div>
+            <div><dt>APK geldig tot</dt><dd class="${apkKlasse}">${leesbareDatum(auto.vervaldatum_apk)}</dd></div>
+            <div><dt>Catalogusprijs</dt><dd>${prijs(auto.catalogusprijs)}</dd></div>
+          </dl>
+        </article>`;
+    }
+
+    async function zoekOp(kenteken) {
+      const url = "https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken=" + encodeURIComponent(kenteken);
+      const antwoord = await fetch(url);
+      if (!antwoord.ok) throw new Error("Serverfout " + antwoord.status);
+      const lijst = await antwoord.json();
+      return lijst[0]; // undefined als het kenteken niet bestaat
+    }
+
+    formulier.addEventListener("submit", async (event) => {
+      event.preventDefault(); // voorkom dat de pagina herlaadt
+
+      const kenteken = schoonKenteken(invoer.value);
+      if (kenteken.length !== 6) {
+        toonMelding("Een Nederlands kenteken bestaat uit 6 letters en cijfers, bijvoorbeeld AB-123-C.");
+        return;
+      }
+
+      knop.disabled = true;
+      resultaat.innerHTML = `<p class="loading">Bezig met opzoeken…</p>`;
+
+      try {
+        const auto = await zoekOp(kenteken);
+        if (auto) {
+          toonKaart(auto);
+        } else {
+          toonMelding(`Kenteken ${kenteken} is niet gevonden bij de RDW. Controleer of je het goed hebt getypt.`);
+        }
+      } catch (fout) {
+        toonMelding("Het opzoeken is mislukt. Controleer je internetverbinding en probeer het opnieuw.");
+      } finally {
+        knop.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
